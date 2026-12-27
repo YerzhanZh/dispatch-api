@@ -1,0 +1,214 @@
+openapi: 3.0.3
+info:
+  title: Dispatch API
+  version: 1.0.0
+  description: Local portfolio demonstration of a delivery order lifecycle. All storage is in-memory.
+servers:
+  - url: http://127.0.0.1:8080
+paths:
+  /health:
+    get:
+      summary: Check service health
+      responses:
+        '200':
+          description: Service is listening
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: ok
+  /api/v1/orders:
+    get:
+      summary: List orders in creation order
+      parameters:
+        - in: query
+          name: status
+          schema:
+            $ref: '#/components/schemas/Status'
+      responses:
+        '200':
+          description: Filtered orders
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Order'
+        '400':
+          $ref: '#/components/responses/Error'
+    post:
+      summary: Register an order with a unique reference
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reference, destination]
+              additionalProperties: false
+              properties:
+                reference:
+                  type: string
+                  minLength: 1
+                  maxLength: 64
+                destination:
+                  type: string
+                  minLength: 1
+                  maxLength: 200
+            example:
+              reference: ORDER-001
+              destination: Astana warehouse
+      responses:
+        '201':
+          description: Created
+          headers:
+            Location:
+              schema:
+                type: string
+              description: Relative resource URL
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Order'
+        '400':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '413':
+          $ref: '#/components/responses/Error'
+        '415':
+          $ref: '#/components/responses/Error'
+  /api/v1/orders/{id}:
+    parameters:
+      - $ref: '#/components/parameters/OrderId'
+    get:
+      summary: Retrieve an order
+      responses:
+        '200':
+          $ref: '#/components/responses/Order'
+        '400':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+  /api/v1/orders/{id}/dispatch:
+    parameters:
+      - $ref: '#/components/parameters/OrderId'
+    post:
+      summary: Dispatch a pending order with an assigned driver
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [driver]
+              additionalProperties: false
+              properties:
+                driver:
+                  type: string
+                  minLength: 1
+                  maxLength: 64
+            example:
+              driver: DRIVER-07
+      responses:
+        '200':
+          $ref: '#/components/responses/Order'
+        '400':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '413':
+          $ref: '#/components/responses/Error'
+        '415':
+          $ref: '#/components/responses/Error'
+  /api/v1/orders/{id}/deliver:
+    parameters:
+      - $ref: '#/components/parameters/OrderId'
+    post:
+      summary: Deliver a dispatched order (no body)
+      responses:
+        '200':
+          $ref: '#/components/responses/Order'
+        '400':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+  /api/v1/orders/{id}/cancel:
+    parameters:
+      - $ref: '#/components/parameters/OrderId'
+    post:
+      summary: Cancel a pending order (no body)
+      responses:
+        '200':
+          $ref: '#/components/responses/Order'
+        '400':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+components:
+  parameters:
+    OrderId:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  responses:
+    Order:
+      description: Order
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Order'
+    Error:
+      description: Request rejected
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+  schemas:
+    Status:
+      type: string
+      enum: [PENDING, DISPATCHED, DELIVERED, CANCELLED]
+    Order:
+      type: object
+      required: [id, reference, destination, status, driver, createdAt, updatedAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        reference:
+          type: string
+        destination:
+          type: string
+        status:
+          $ref: '#/components/schemas/Status'
+        driver:
+          type: string
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    Error:
+      type: object
+      required: [error, message]
+      properties:
+        error:
+          type: string
+          example: INVALID_TRANSITION
+        message:
+          type: string
+          example: Cannot change PENDING to DELIVERED.
